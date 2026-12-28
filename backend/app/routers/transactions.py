@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import store
@@ -95,22 +95,36 @@ async def list_transactions(
         else:
             stmt = stmt.where(Transaction.description.ilike(pattern))
 
-    stmt = stmt.order_by(Transaction.transaction_date.desc(), Transaction.created_at.desc())
-    all_matching = list(await db.scalars(stmt))
-
-    total_in = sum((t.amount for t in all_matching if t.type == "credit"), Decimal("0.00"))
-    total_out = sum(
-        (t.amount for t in all_matching if t.type in ("debit", "transfer")),
-        Decimal("0.00"),
-    )
+    totals_stmt = stmt.with_only_columns(
+        func.count(Transaction.id),
+        func.coalesce(
+            func.sum(case((Transaction.type == "credit", Transaction.amount), else_=0)),
+            Decimal("0.00"),
+        ),
+        func.coalesce(
+            func.sum(
+                case(
+                    (Transaction.type.in_(("debit", "transfer")), Transaction.amount),
+                    else_=0,
+                )
+            ),
+            Decimal("0.00"),
+        ),
+    ).order_by(None)
+    total, total_in, total_out = (await db.execute(totals_stmt)).one()
 
     offset = (page - 1) * limit
-    page_slice = all_matching[offset : offset + limit]
-    serialized = [serialize_transaction(t, acct_map, cat_map) for t in page_slice]
+    page_stmt = stmt.order_by(
+        Transaction.transaction_date.desc(),
+        Transaction.created_at.desc(),
+        Transaction.id.desc(),
+    ).offset(offset).limit(limit)
+    page_rows = list(await db.scalars(page_stmt))
+    serialized = [serialize_transaction(t, acct_map, cat_map) for t in page_rows]
 
     result = PaginatedTransactions(
         transactions=serialized,
-        total=len(all_matching),
+        total=total,
         page=page,
         limit=limit,
         total_in=total_in,
