@@ -920,7 +920,10 @@ function CSVImportModal({
               <tbody>
                 {preview.sample_rows.map((r) => (
                   <tr key={r.row_number}>
-                    <td className="num">{r.transaction_date}</td>
+                    <td className="num">
+                      {r.transaction_date}{" "}
+                      {r.error && <span className="badge badge--black">Invalid date</span>}
+                    </td>
                     <td>
                       {r.description}{" "}
                       {r.is_duplicate && <span className="badge badge--black">Duplicate</span>}

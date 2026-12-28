@@ -363,6 +363,7 @@ class CSVPreviewRow(BaseModel):
     suggested_category_id: Optional[uuid.UUID] = None
     suggested_category_name: Optional[str] = None
     is_duplicate: bool = False
+    error: Optional[str] = None
 
 
 class CSVImportPreviewResponse(BaseModel):

@@ -106,27 +106,30 @@ async def preview_csv_import(
             tx_type = "credit" if parsed_amt > 0 else "debit"
 
         abs_amt = abs(parsed_amt).quantize(Decimal("0.01"))
+        date_error = None
         try:
             tdate = _parse_date(raw_date)
-        except ValueError:
-            tdate = date.today()
+        except ValueError as exc:
+            tdate = None
+            date_error = str(exc) or "Invalid date"
 
         cid, cname, _ = await suggest_category_for_text(db, current_user.id, raw_desc, tx_type)
         is_dup = False
-        if account_id:
+        if account_id and tdate is not None:
             ref = _row_ref_hash(account_id, tdate, raw_desc, abs_amt, tx_type)
             is_dup = ref in existing_refs
 
         sample.append(
             CSVPreviewRow(
                 row_number=idx,
-                transaction_date=tdate.isoformat(),
+                transaction_date=tdate.isoformat() if tdate else raw_date or "Invalid date",
                 description=raw_desc,
                 amount=abs_amt,
                 type=tx_type,  # type: ignore[arg-type]
                 suggested_category_id=cid,
                 suggested_category_name=cname,
                 is_duplicate=is_dup,
+                error=date_error,
             )
         )
 

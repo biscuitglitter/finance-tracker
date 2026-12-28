@@ -244,6 +244,7 @@ export interface CSVPreviewRow {
   suggested_category_id: string | null;
   suggested_category_name: string | null;
   is_duplicate: boolean;
+  error: string | null;
 }
 
 export interface CSVImportPreviewResponse {
